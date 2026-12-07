@@ -1,3 +1,9 @@
+with open('/run/media/gowtamkumar/ba015ba5-d67a-4dd3-a76f-71a0b397e404/practic/python/learn-py/file/test.txt', 'w') as file:
+    file.write("Hello python")
+
+
+
+
 # import os
 
 # f = open("file/demo.txt", "r")
@@ -32,9 +38,9 @@
 # with open("file/demo.txt", "w") as f:
 #     f.write(new_data)
 
-with open("file/demo.txt", "r") as f:
-    data = f.read()
-    if "Js" in data:
-        print("found")
-    else:
-        print("not found")
+# with open("file/demo.txt", "r") as f:
+#     data = f.read()
+#     if "Js" in data:
+#         print("found")
+#     else:
+#         print("not found")
