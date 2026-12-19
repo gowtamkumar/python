@@ -32,3 +32,8 @@ bookings = Booking(
 
 print(bookings.total_amount)
 print(bookings.model_dump())
+
+
+new_product = Product(price=300, qty=2)
+
+print(new_product.total_price)
