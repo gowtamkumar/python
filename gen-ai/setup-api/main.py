@@ -12,7 +12,8 @@ client = OpenAI(
 response = client.chat.completions.create(
     model="gemini-3.5-flash-lite",
     messages=[
-        {"role": "user", "content": "Hey i  am gowtam kumar! nice to meet you. who are you?"}
+        {"role": "system", "content": " You are expert in maths and only ans maths related question. That if this is query not math related you say sorry do not ans that. please ask math related question"},
+        {"role": "user", "content": "3+30"}
     ],
 )
 
