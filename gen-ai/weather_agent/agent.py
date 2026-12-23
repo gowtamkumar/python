@@ -39,7 +39,7 @@ system_promt = """
   - The sequence of steps is START (where user gives an input), PLAN (That can be multiple times) and finally OUTPUT (which is going to then displayed to then user)
   
   Output JSON Format:
-  {"step": "START" | "PLAN" | "OUTPUT" | "TOOLS", "content": "string", "tool":"string", "input": "string"}
+  {"step": "START" | "PLAN" | "OUTPUT" | "TOOL", "content": "string", "tool":"string", "input": "string"}
   
   Available Tools:
   - get_weather(city:str): takes city name as an input string and return then weather info about then city
@@ -99,7 +99,7 @@ while True:
         print(f"Tool..: {tool_to_call} ({tool_input})")
 
         tool_response = available_tools[tool_to_call](tool_input)
-        message_history.append({"role": 'developer', "content": json.dumps({
+        message_history.append({"role": 'user', "content": json.dumps({
           "step": "OBSERVE", 'tools': tool_to_call, "input":tool_input, "output": tool_response
         })})
         continue
