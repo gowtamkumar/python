@@ -15,6 +15,11 @@ client = OpenAI(
 )
 
 
+def run_command(cmd: str):
+    result = os.system(cmd)
+    return result
+
+
 def get_weather(city: str):
     url = f"https://wttr.in/{city.lower()}?format=%C+%t"
     response = requests.get(url)
@@ -24,7 +29,10 @@ def get_weather(city: str):
     return "something want wrong"
 
 
-available_tools = {"get_weather": get_weather}
+available_tools = {
+    "get_weather": get_weather,
+    "run_command": run_command
+    }
 
 # chain of thought prompting:
 system_promt = """
@@ -45,20 +53,21 @@ system_promt = """
   
   Available Tools:
   - get_weather(city:str): takes city name as an input string and return then weather info about then city
+  - run_command(cmd:str): takes a system linux command as string and executes the commond on users system and return then ouput from that commond 
   
-  Example:
-  START: Hey, can you solve 2 + 3 * 5 / 10
-  PLAN: {"step":"PLAN", "content": "Seems like user is interested in math problem"}
-  PLAN: {"step":"PLAN", "content": "Looking at then problem, we should solve this using BODMAS method"}
-  PLAN: {"step":"PLAN", "content": "Yes, The BODMAS is currect thing to be done here"}
-  PLAN: {"step":"PLAN", "content": "First we must multiply 3 * 5 which is 15"}
-  PLAN: {"step":"PLAN", "content": "Now then new equation is 2 + 15 ? 10"}
-  PLAN: {"step":"PLAN", "content": "We must perform divide that is 15 ? 10 = 1.5"}
-  PLAN: {"step":"PLAN", "content": "now finally lets perform the add 3.5 "}
-  PLAN: {"step":"PLAN", "content": "Great we have solved and finally left with 3.5 as ans"}
-  OUTPUT: {"step":"OUTPUT", "content": "3.5"}
+    Example:
+    START: Hey, can you solve 2 + 3 * 5 / 10
+    PLAN: {"step":"PLAN", "content": "Seems like user is interested in math problem"}
+    PLAN: {"step":"PLAN", "content": "Looking at then problem, we should solve this using BODMAS method"}
+    PLAN: {"step":"PLAN", "content": "Yes, The BODMAS is currect thing to be done here"}
+    PLAN: {"step":"PLAN", "content": "First we must multiply 3 * 5 which is 15"}
+    PLAN: {"step":"PLAN", "content": "Now then new equation is 2 + 15 ? 10"}
+    PLAN: {"step":"PLAN", "content": "We must perform divide that is 15 ? 10 = 1.5"}
+    PLAN: {"step":"PLAN", "content": "now finally lets perform the add 3.5 "}
+    PLAN: {"step":"PLAN", "content": "Great we have solved and finally left with 3.5 as ans"}
+    OUTPUT: {"step":"OUTPUT", "content": "3.5"}
   
-   Example2 :
+    Example2 :
     START: what is the weather of Dhaka?
     PLAN: {"step":"PLAN", "content": "Seems like user is interested in gettting weather of Dhaka in Bangladesh"}
     PLAN: {"step":"PLAN", "content": "Lets see of we have any available tools from the list of available tools"}
@@ -74,10 +83,6 @@ message_history = [
     {"role": "system", "content": system_promt},
 ]
 
-user_query = input(" ")
-
-message_history.append({"role": "user", "content": user_query})
-
 
 class WeatherAgentValidation(BaseModel):
     step: str = Field(..., description="the id of then Step")
@@ -85,51 +90,56 @@ class WeatherAgentValidation(BaseModel):
     tool: Optional[str] = Field(..., description="Then id of the tool to call")
     input: Optional[str] = Field(..., description="this input filed get value")
 
-
 while True:
-    response = client.chat.completions.parse(
-        model="gemini-3.5-flash-lite",
-        response_format=WeatherAgentValidation,
-        messages=message_history,
-    )
+    
+    user_query = input(" ")
 
-    raw = response.choices[0].message.content
+    message_history.append({"role": "user", "content": user_query})
 
-    message_history.append({"role": "assistant", "content": raw})
-
-    parsed = response.choices[0].message.parsed
-
-    if parsed.step == "START":
-        print("Starting..", parsed.content)
-        message_history.append({"role": "user", "content": raw})
-        continue
-
-    if parsed.step == "TOOL":
-        tool_to_call = parsed.tool
-        tool_input = parsed.input
-        print(f"Tool..: {tool_to_call} ({tool_input})")
-
-        tool_response = available_tools[tool_to_call](tool_input)
-        message_history.append(
-            {
-                "role": "user",
-                "content": json.dumps(
-                    {
-                        "step": "OBSERVE",
-                        "tools": tool_to_call,
-                        "input": tool_input,
-                        "output": tool_response,
-                    }
-                ),
-            }
+    while True:
+        response = client.chat.completions.parse(
+            model="gemini-3.5-flash-lite",
+            response_format=WeatherAgentValidation,
+            messages=message_history,
         )
-        continue
 
-    if parsed.step == "PLAN":
-        print("Planing...", parsed.content)
-        message_history.append({"role": "user", "content": raw})
-        continue
+        raw = response.choices[0].message.content
 
-    if parsed.step == "OUTPUT":
-        print("Output..", parsed.content)
-        break
+        message_history.append({"role": "assistant", "content": raw})
+
+        parsed = response.choices[0].message.parsed
+
+        if parsed.step == "START":
+            print("Starting..", parsed.content)
+            message_history.append({"role": "user", "content": raw})
+            continue
+
+        if parsed.step == "TOOL":
+            tool_to_call = parsed.tool
+            tool_input = parsed.input
+            print(f"Tool..: {tool_to_call} ({tool_input})")
+
+            tool_response = available_tools[tool_to_call](tool_input)
+            message_history.append(
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        {
+                            "step": "OBSERVE",
+                            "tools": tool_to_call,
+                            "input": tool_input,
+                            "output": tool_response,
+                        }
+                    ),
+                }
+            )
+            continue
+
+        if parsed.step == "PLAN":
+            print("Planing...", parsed.content)
+            message_history.append({"role": "user", "content": raw})
+            continue
+
+        if parsed.step == "OUTPUT":
+            print("Output..", parsed.content)
+            break
