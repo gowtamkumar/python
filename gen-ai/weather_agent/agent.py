@@ -1,10 +1,12 @@
 # chain of thought prompting
 import json
 import os
+from typing import Optional
 
 import requests
 from dotenv import load_dotenv
 from openai import OpenAI
+from pydantic import BaseModel, Field
 
 load_dotenv()
 client = OpenAI(
@@ -76,39 +78,58 @@ user_query = input(" ")
 
 message_history.append({"role": "user", "content": user_query})
 
+
+class WeatherAgentValidation(BaseModel):
+    step: str = Field(..., description="the id of then Step")
+    content: Optional[str] = Field(..., description="Then optional string content")
+    tool: Optional[str] = Field(..., description="Then id of the tool to call")
+    input: Optional[str] = Field(..., description="this input filed get value")
+
+
 while True:
-    response = client.chat.completions.create(
+    response = client.chat.completions.parse(
         model="gemini-3.5-flash-lite",
-        response_format={"type": "json_object"},
+        response_format=WeatherAgentValidation,
         messages=message_history,
     )
 
     raw = response.choices[0].message.content
-    parsed = json.loads(raw)
 
     message_history.append({"role": "assistant", "content": raw})
 
-    if parsed.get("step") == "START":
-        print("Starting..", parsed.get("content"))
+    parsed = response.choices[0].message.parsed
+
+    if parsed.step == "START":
+        print("Starting..", parsed.content)
         message_history.append({"role": "user", "content": raw})
         continue
 
-    if parsed.get("step") == "TOOL":
-        tool_to_call = parsed.get("tool")
-        tool_input = parsed.get("input")
+    if parsed.step == "TOOL":
+        tool_to_call = parsed.tool
+        tool_input = parsed.input
         print(f"Tool..: {tool_to_call} ({tool_input})")
 
         tool_response = available_tools[tool_to_call](tool_input)
-        message_history.append({"role": 'user', "content": json.dumps({
-          "step": "OBSERVE", 'tools': tool_to_call, "input":tool_input, "output": tool_response
-        })})
+        message_history.append(
+            {
+                "role": "user",
+                "content": json.dumps(
+                    {
+                        "step": "OBSERVE",
+                        "tools": tool_to_call,
+                        "input": tool_input,
+                        "output": tool_response,
+                    }
+                ),
+            }
+        )
         continue
 
-    if parsed.get("step") == "PLAN":
-        print("Planing...", parsed.get("content"))
+    if parsed.step == "PLAN":
+        print("Planing...", parsed.content)
         message_history.append({"role": "user", "content": raw})
         continue
 
-    if parsed.get("step") == "OUTPUT":
-        print("Output..", parsed.get("content"))
+    if parsed.step == "OUTPUT":
+        print("Output..", parsed.content)
         break
